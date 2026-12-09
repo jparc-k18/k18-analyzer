@@ -40,7 +40,7 @@ namespace
 
   constexpr int nSigma = 21;
 
-  constexpr double sigmaMin = 90;
+  constexpr double sigmaMin = 200;
   constexpr double sigmaStep = 1.0;
 
   std::vector<std::vector<int>> waveform;  
@@ -175,7 +175,7 @@ ProcessingNormal()
     if (peakIndex - fitWidth < 0 ||
 	peakIndex + fitWidth >= nSamples) continue;
 
-
+    HF1(seg + 40, trace[peakIndex] - baseline);
     //////////////////////////////////////
     //// gaussian template search    /////
     //////////////////////////////////////
@@ -208,7 +208,7 @@ ProcessingNormal()
 	double amplitude = yg * norm;
 
 	if(amplitude <= 0.0) continue;
-
+	
 	double score = yg*yg*norm;
 	scores[s][dt + searchWidth] = score;
 
@@ -219,6 +219,7 @@ ProcessingNormal()
 	  bestSigma = sigmaMin + s*sigmaStep;
 	  bestSigmaIndex = s;
 	  bestDt = dt;
+
 	}
       }
     }
@@ -229,8 +230,9 @@ ProcessingNormal()
     //////////////////////////////////////
 
     double fittedSigma = bestSigma;
+    std::cout<<"bestSigma = "<<bestSigma<<std::endl;
     double fittedTime = bestTime;
-
+    HF1(seg+20, bestAmplitude);
     int s = bestSigmaIndex;
     int t = bestDt + searchWidth;
 
@@ -345,6 +347,8 @@ ConfMan::InitializeHistograms()
 {
   for(Int_t i=0; i<12; ++i){
     HB1(i, Form("hist amplitude %d", i), 16384, 0., 16384.);
+    HB1(i + 20, Form("hist amplitude %d w/o parabo", i), 16384, 0., 16384.);
+    HB1(i + 40, Form("hist amplitude %d max point", i), 16384, 0., 16384.);
     HB1(i+100, Form("hist time(sampling) %d", i), 2048, 0., 2048.);
     HB1(i+200, Form("hist sigma(sampling) %d", i), 400, 90., 110.);
     HB1(i+300, Form("hist nrmse %d", i), 1000, 0., 1.);
