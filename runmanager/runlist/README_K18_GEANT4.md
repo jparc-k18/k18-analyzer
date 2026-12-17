@@ -122,6 +122,11 @@ coordinates. The last column is the difference of squares:
 | 1.212 | 1.791 | 1.040 | 0.75 |
 | 1.414 | 1.548 | 0.921 | 0.75 |
 
+The data were taken on 16–17 May 2025 (run 74885, 0.922 GeV/c),
+16 May 2025 (run 74883, 1.212 GeV/c), and 26 January 2025
+(run 72197, 1.414 GeV/c). Dates follow the run start and stop times in
+JST. The archive label `2025apr` includes both May runs.
+
 The cause of this difference is not identified, and it does not depend on the
 momentum in this range. To estimate what a future setup would reach with the
 present real-data performance, add it to the MC:
