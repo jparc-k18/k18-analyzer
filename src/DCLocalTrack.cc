@@ -245,7 +245,8 @@ DCLocalTrack::DoFit()
       Double_t dsin = TMath::Sin(TMath::ATan(dsdz));
       Double_t ds = dl * dcos;
       Double_t dz = dl * dsin;
-      Double_t scal = iItr==0 ? ss : GetS(z[i],aa);
+      // Choose the side of the wire in the wire plane, as in Calculate().
+      Double_t scal = iItr==0 ? ss : GetS(z0[i],aa);
       if(honeycomb[i]){
 	s[i] = scal-wp[i]>0 ? wp[i]+ds : wp[i]-ds;
 	z[i] = scal-wp[i]>0 ? z0[i]-dz : z0[i]+dz;
@@ -266,7 +267,9 @@ DCLocalTrack::DoFit()
     Double_t de     = 0.;
     for(Int_t i=0; i<n; ++i){
       Double_t scal = (x0+u0*z0[i])*ct[i]+(y0+v0*z0[i])*st[i];
-      Double_t ss   = wp[i]+(s[i]-wp[i])/coss[i];
+      // s is wp+-dl*cos at the point of closest approach; the track crosses
+      // the wire plane at wp+-dl/cos, hence the square.
+      Double_t ss   = wp[i]+(s[i]-wp[i])/(coss[i]*coss[i]);
       Double_t res  = honeycomb[i] ? (ss-scal)*coss[i] : s[i]-scal;
       chisqr += w[i]*res*res;
     }
@@ -358,7 +361,8 @@ DCLocalTrack::DoFitBcSdc()
       Double_t dsin = TMath::Sin(TMath::ATan(dsdz));
       Double_t ds = dl * dcos;
       Double_t dz = dl * dsin;
-      Double_t scal = iItr==0 ? ss : GetS(z[i],aa);
+      // Choose the side of the wire in the wire plane, as in Calculate().
+      Double_t scal = iItr==0 ? ss : GetS(z0[i],aa);
       if(honeycomb[i]){
 	s[i] = scal-wp[i]>0 ? wp[i]+ds : wp[i]-ds;
 	z[i] = scal-wp[i]>0 ? z0[i]-dz : z0[i]+dz;
@@ -382,7 +386,9 @@ DCLocalTrack::DoFitBcSdc()
     Double_t de     = 0.;
     for(Int_t i=0; i<n; ++i){
       Double_t scal = (x0+u0*z0[i])*ct[i]+(y0+v0*z0[i])*st[i];
-      Double_t ss   = wp[i]+(s[i]-wp[i])/coss[i];
+      // s is wp+-dl*cos at the point of closest approach; the track crosses
+      // the wire plane at wp+-dl/cos, hence the square.
+      Double_t ss   = wp[i]+(s[i]-wp[i])/(coss[i]*coss[i]);
       Double_t res  = honeycomb[i] ? (ss-scal)*coss[i] : s[i]-scal;
       chisqr += w[i]*res*res;
     }

@@ -41,6 +41,13 @@ const Double_t MaxChisquare       = 2000.; // Set to be More than 30
 const Double_t MaxChisquareSdcIn  = 5000.; // Set to be More than 30
 const Double_t MaxNumOfCluster = 20.;    // Set to be Less than 30
 const Double_t MaxCombi = 1.0e6;    // Set to be Less than 10^6
+// An inclined track can pass both wires of a honeycomb pair on the same side.
+// It is then close to one of them [mm], and the two positions give a slope
+// within the acceptance (the margin is 3 sigma of their difference [mm]).
+const Double_t MaxDLSameSide     = 2.2;
+const Double_t MaxSlopeSameSide  = 0.3;
+const Double_t MarginSameSide    = 1.0;
+const Double_t MaxCombiSameSide  = 1.0e5; // about 0.1 s per event
 // SdcIn & BcOut for XUV Tracking routine
 const Double_t MaxChisquareVXU = 50.;//
 const Double_t ChisquareCutVXU = 50.;//
@@ -473,6 +480,71 @@ MakePairPlaneHitCluster(const DCHC & HC1,
 }
 
 //_____________________________________________________________________________
+// Add the same-side (+,+)/(-,-) candidates of honeycomb pairs, which
+// MakePairPlaneHitCluster() does not make.  A pair plane gets them only while
+// the event stays within MaxNumOfCluster and MaxCombiSameSide, so that no track
+// found without them is lost.  Planes with fewer candidates go first.
+void
+AddSameSideHitCluster(const std::vector<DCHC>& HC,
+                      const DCPairPlaneInfo* PpInfo, Int_t npp,
+                      std::vector<ClusterList>& CandCont)
+{
+  std::vector<ClusterList> extra(npp);
+  IndexList order;
+  for(Int_t i=0; i<npp; ++i){
+    if(!PpInfo[i].pair || !PpInfo[i].honeycomb) continue;
+    if(CandCont[i].size()>=MaxNumOfCluster) continue;
+    for(const auto& hit1: HC[PpInfo[i].id1]){
+      const Double_t wp1 = hit1->GetWirePosition();
+      for(const auto& hit2: HC[PpInfo[i].id2]){
+        const Double_t wp2 = hit2->GetWirePosition();
+        if(std::abs(wp1-wp2)>=PpInfo[i].CellSize) continue;
+        const Double_t max_diff =
+          MaxSlopeSameSide*std::abs(hit1->GetZ()-hit2->GetZ())+MarginSameSide;
+        for(Int_t m1=0, n1=hit1->GetEntries(); m1<n1; ++m1){
+          if(!hit1->IsGood(m1)) continue;
+          const Double_t dl1 = hit1->DriftLength(m1);
+          for(Int_t m2=0, n2=hit2->GetEntries(); m2<n2; ++m2){
+            if(!hit2->IsGood(m2)) continue;
+            const Double_t dl2 = hit2->DriftLength(m2);
+            if(std::min(dl1, dl2)>=MaxDLSameSide) continue;
+            for(const Int_t side: {1, -1}){
+              const Double_t x1 = wp1+side*dl1;
+              const Double_t x2 = wp2+side*dl2;
+              if(std::abs(x1-x2)>max_diff) continue;
+              auto cluster =
+                new DCPairHitCluster(new DCLTrackHit(hit1, x1, m1),
+                                     new DCLTrackHit(hit2, x2, m2));
+              cluster->SetHoneycomb(true);
+              extra[i].push_back(cluster);
+            }
+          }
+        }
+      }
+    }
+    if(!extra[i].empty()) order.push_back(i);
+  }
+
+  std::stable_sort(order.begin(), order.end(), [&](Int_t a, Int_t b){
+    return CandCont[a].size()+extra[a].size() < CandCont[b].size()+extra[b].size();
+  });
+
+  for(const auto& i: order){
+    const std::size_t n = CandCont[i].size()+extra[i].size();
+    Double_t combi = n+1.;
+    for(std::size_t j=0; j<CandCont.size(); ++j){
+      if(j!=i && CandCont[j].size()<=MaxNumOfCluster)
+        combi *= CandCont[j].size()+1.;
+    }
+    if(n<=MaxNumOfCluster && combi<=MaxCombiSameSide){
+      CandCont[i].insert(CandCont[i].end(), extra[i].begin(), extra[i].end());
+    }else{
+      del::ClearContainer(extra[i]);
+    }
+  }
+}
+
+//_____________________________________________________________________________
 Bool_t
 MakeUnPairPlaneHitCluster(const DCHC& HC,
                           ClusterList& Cont,
@@ -863,6 +935,8 @@ LocalTrackSearchSdcOut(const std::vector<DCHC>& SdcOutHC,
     }
   }
 
+  AddSameSideHitCluster(SdcOutHC, PpInfo, npp, CandCont);
+
   IndexList nCombi(npp);
   for(Int_t i=0; i<npp; ++i){
     Int_t n = CandCont[i].size();
@@ -924,6 +998,8 @@ LocalTrackSearchSdcOut(const DCHC& TOFHC,
   // TOF
   MakeTOFHitCluster(TOFHC, CandCont[npp-2], 0);
   MakeTOFHitCluster(TOFHC, CandCont[npp-1], 1);
+
+  AddSameSideHitCluster(SdcOutHC, PpInfo, npp-2, CandCont);
 
   IndexList nCombi(npp);
   for(Int_t i=0; i<npp; ++i){
